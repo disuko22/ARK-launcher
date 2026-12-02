@@ -36,9 +36,9 @@ interface HomeItemRoomDao {
 
     @Query(
         "SELECT * FROM home_items WHERE homeProfileId = :profile AND containerId = :containerId " +
-            "AND packageName = :pkg AND className = :cls AND userSerial = :user LIMIT 1",
+            "AND packageName = :pkg AND className = :cls AND userSerial = :user AND instance = :instance LIMIT 1",
     )
-    suspend fun getByKey(profile: Long, containerId: Long, pkg: String, cls: String, user: Long): HomeItemEntity?
+    suspend fun getByKey(profile: Long, containerId: Long, pkg: String, cls: String, user: Long, instance: Int): HomeItemEntity?
 
     @Query(
         "SELECT * FROM home_items WHERE homeProfileId = :profile AND containerId = :containerId " +
@@ -54,9 +54,9 @@ interface HomeItemRoomDao {
 
     @Query(
         "DELETE FROM home_items WHERE homeProfileId = :profile AND containerId = :containerId " +
-            "AND packageName = :pkg AND className = :cls AND userSerial = :user",
+            "AND packageName = :pkg AND className = :cls AND userSerial = :user AND instance = :instance",
     )
-    suspend fun deleteByKey(profile: Long, containerId: Long, pkg: String, cls: String, user: Long)
+    suspend fun deleteByKey(profile: Long, containerId: Long, pkg: String, cls: String, user: Long, instance: Int)
 
     @Query("DELETE FROM home_items WHERE homeProfileId = :profile")
     suspend fun clear(profile: Long)
@@ -66,9 +66,9 @@ interface HomeItemRoomDao {
 
     @Query(
         "SELECT COUNT(*) FROM home_items WHERE homeProfileId = :profile AND containerId = :containerId " +
-            "AND packageName = :pkg AND className = :cls AND userSerial = :user",
+            "AND packageName = :pkg AND className = :cls AND userSerial = :user AND instance = :instance",
     )
-    suspend fun count(profile: Long, containerId: Long, pkg: String, cls: String, user: Long): Int
+    suspend fun count(profile: Long, containerId: Long, pkg: String, cls: String, user: Long, instance: Int): Int
 
     @Query("SELECT COUNT(*) FROM home_items WHERE homeProfileId = :profile AND containerId = :containerId")
     suspend fun childCount(profile: Long, containerId: Long): Int

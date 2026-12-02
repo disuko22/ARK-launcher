@@ -147,7 +147,7 @@ class HomeLayoutRepository @Inject constructor(
         // Atomic count-then-insert: without a transaction a fast double call could read "absent" twice
         // and place the same app into two different cells.
         tx {
-            if (dao.count(HOME, appItem.packageName, appItem.className, appItem.userSerial) > 0) {
+            if (dao.count(HOME, appItem.packageName, appItem.className, appItem.userSerial, appItem.instance) > 0) {
                 return@tx true
             }
             val (page, cellX, cellY) = firstFreeCell(dao.getContainer(HOME), columns, rows)
@@ -156,11 +156,33 @@ class HomeLayoutRepository @Inject constructor(
             true
         }
 
+    /** Puts one more icon of [appItem] at the first free home cell, whether or not the app already has an
+     *  icon there: the app itself when it has none, else its next copy ([nextInstance]). Returns the icon
+     *  placed, or null — nothing stored — when every page the pager shows is full. */
+    suspend fun addCopyToHome(appItem: AppItem, columns: Int, rows: Int): AppItem? =
+        tx {
+            val (page, cellX, cellY) = firstFreeCell(dao.getContainer(HOME), columns, rows)
+            if (!isShownPage(page)) return@tx null
+            val placed = appItem.copy(instance = nextInstance(appItem))
+            dao.insert(homeApp(placed, HOME, page, cellX, cellY))
+            placed
+        }
+
+    /** The lowest copy number of [appItem] that no row of the layout holds yet (0 for the app itself).
+     *  Counted over every container, so a copy can move between home, dock and folders without meeting
+     *  another of its own number. Call inside a transaction. */
+    private suspend fun nextInstance(appItem: AppItem): Int {
+        val taken = dao.getAll()
+            .filter { it.isApp && it.key == appItem.key }
+            .mapTo(HashSet()) { it.instance }
+        return generateSequence(0) { it + 1 }.first { it !in taken }
+    }
+
     /** Moves/swaps a home item to a target home cell. Returns false if the item is gone OR the target
      *  is inside a widget's rectangle (so the caller rolls its optimistic placement back). */
     suspend fun moveItem(appItem: AppItem, page: Int, cellX: Int, cellY: Int): Boolean =
         tx {
-            val source = dao.getByKey(HOME, appItem.packageName, appItem.className, appItem.userSerial)
+            val source = dao.getByKey(HOME, appItem.packageName, appItem.className, appItem.userSerial, appItem.instance)
                 ?: return@tx false
             moveOrSwap(source, page, cellX, cellY)
         }
@@ -170,18 +192,27 @@ class HomeLayoutRepository @Inject constructor(
      *  icon in — what a drop between two home icons does — an icon already on home leaving its old
      *  cell for it. Anything else under the finger (a shortcut, a widget, a builtin) swaps with an
      *  icon already on home or sends a new one to the first free cell. Nothing is stored unless the
-     *  result is [PlaceResult.Placed]. */
+     *  result is [PlaceResult.Placed].
+     *
+     *  With [copyIfPlaced] (an app dragged from the drawer) an app that already has this icon on home is
+     *  not moved: the drop makes one more icon of it, a copy ([nextInstance]). */
     suspend fun placeAt(
-        appItem: AppItem,
+        dropped: AppItem,
         page: Int,
         cellX: Int,
         cellY: Int,
         columns: Int,
         rows: Int,
         folderName: String,
+        copyIfPlaced: Boolean = false,
     ): PlaceResult =
         tx {
-            val existing = dao.getByKey(HOME, appItem.packageName, appItem.className, appItem.userSerial)
+            val appItem = if (copyIfPlaced && dao.getByKey(HOME, dropped.packageName, dropped.className, dropped.userSerial, dropped.instance) != null) {
+                dropped.copy(instance = nextInstance(dropped))
+            } else {
+                dropped
+            }
+            val existing = dao.getByKey(HOME, appItem.packageName, appItem.className, appItem.userSerial, appItem.instance)
             val occupant = if (isShownPage(page)) dao.getAt(HOME, page, cellX, cellY) else null
             if (occupant != null && occupant.id != existing?.id) {
                 when {
@@ -232,7 +263,7 @@ class HomeLayoutRepository @Inject constructor(
         rows: Int,
     ): Long? =
         tx {
-            val members = apps.distinctBy { Triple(it.packageName, it.className, it.userSerial) }
+            val members = apps.distinctBy { it.key }
             if (members.isEmpty()) return@tx null
             val items = dao.getContainer(HOME)
             val (p, x, y) = if (isShownPage(page) && rectFitsForRow(items, NO_ROW, page, cellX, cellY, 1, 1, columns, rows)) {
@@ -246,8 +277,17 @@ class HomeLayoutRepository @Inject constructor(
             folderId
         }
 
-    suspend fun removeFromHome(appItem: AppItem) {
-        dao.deleteByKey(HOME, appItem.packageName, appItem.className, appItem.userSerial)
+    /** Removes the home icon of [appItem]: exactly the copy it names ([AppItem.instance]). Asked for the app
+     *  itself (instance 0) when only copies are left, it removes the lowest copy, so that the drawer's
+     *  "Remove from home" always takes one icon away while the app has any. */
+    suspend fun removeFromHome(appItem: AppItem) = tx {
+        val row = dao.getByKey(HOME, appItem.packageName, appItem.className, appItem.userSerial, appItem.instance)
+            ?: if (appItem.instance == 0) {
+                dao.getContainer(HOME).filter { it.isApp && it.key == appItem.key }.minByOrNull { it.instance }
+            } else {
+                null
+            }
+        row?.let { dao.deleteById(it.id) }
     }
 
     /** Moves/swaps a folder (or any home row, by id) to a target home cell. */
@@ -405,9 +445,9 @@ class HomeLayoutRepository @Inject constructor(
      */
     suspend fun createFolder(target: AppItem, dropped: AppItem, name: String): Long =
         tx {
-            val targetRow = dao.getByKey(HOME, target.packageName, target.className, target.userSerial)
+            val targetRow = dao.getByKey(HOME, target.packageName, target.className, target.userSerial, target.instance)
                 ?: return@tx -1L
-            val droppedRow = dao.getByKey(HOME, dropped.packageName, dropped.className, dropped.userSerial)
+            val droppedRow = dao.getByKey(HOME, dropped.packageName, dropped.className, dropped.userSerial, dropped.instance)
                 ?: return@tx -1L
             if (targetRow.id == droppedRow.id) return@tx -1L
             foldApps(targetRow, droppedRow, dropped, name)
@@ -432,7 +472,7 @@ class HomeLayoutRepository @Inject constructor(
      *  moves in; without one a new child row is made. A folder that already holds the app takes
      *  no duplicate child (duplicate keys crash the folder grid): the home row, if any, just goes. */
     private suspend fun joinFolder(folderId: Long, droppedRow: HomeItemEntity?, dropped: AppItem) {
-        if (dao.getByKey(folderId, dropped.packageName, dropped.className, dropped.userSerial) != null) {
+        if (dao.getByKey(folderId, dropped.packageName, dropped.className, dropped.userSerial, dropped.instance) != null) {
             if (droppedRow != null) dao.deleteById(droppedRow.id)
             return
         }
@@ -449,7 +489,7 @@ class HomeLayoutRepository @Inject constructor(
             // The folder may have dissolved between the drag's start and the drop (its other apps
             // uninstalled meanwhile): a row moved into a container no folder owns shows nowhere.
             if (dao.getById(folderId)?.isFolder != true) return@tx
-            val row = dao.getByKey(HOME, appItem.packageName, appItem.className, appItem.userSerial)
+            val row = dao.getByKey(HOME, appItem.packageName, appItem.className, appItem.userSerial, appItem.instance)
                 ?: return@tx
             joinFolder(folderId, row, appItem)
         }
@@ -464,7 +504,7 @@ class HomeLayoutRepository @Inject constructor(
      */
     suspend fun removeFromFolder(appItem: AppItem, folderId: Long, columns: Int, rows: Int): Boolean =
         tx {
-            val row = dao.getByKey(folderId, appItem.packageName, appItem.className, appItem.userSerial)
+            val row = dao.getByKey(folderId, appItem.packageName, appItem.className, appItem.userSerial, appItem.instance)
                 ?: return@tx true
             if (onHome(row)) {
                 dao.deleteById(row.id)
@@ -489,9 +529,9 @@ class HomeLayoutRepository @Inject constructor(
     suspend fun moveWithinFolder(folderId: Long, appItem: AppItem, before: AppItem?): Boolean =
         tx {
             val children = dao.getContainerOrdered(folderId)
-            val moving = children.firstOrNull { it.key == appItem.key } ?: return@tx false
+            val moving = children.firstOrNull { it.slotKey == appItem.slotKey } ?: return@tx false
             val rest = children.filter { it.id != moving.id }
-            val insertAt = before?.let { b -> rest.indexOfFirst { it.key == b.key } }?.takeIf { it >= 0 } ?: rest.size
+            val insertAt = before?.let { b -> rest.indexOfFirst { it.slotKey == b.slotKey } }?.takeIf { it >= 0 } ?: rest.size
             val order = rest.toMutableList().apply { add(insertAt, moving) }
             if (order.map { it.id } == children.map { it.id }) return@tx true
             order.forEachIndexed { i, child -> dao.moveById(child.id, folderId, 0, -1 - i, 0) }
@@ -521,7 +561,7 @@ class HomeLayoutRepository @Inject constructor(
         folderName: String,
     ): PlaceResult =
         tx {
-            val child = dao.getByKey(folderId, appItem.packageName, appItem.className, appItem.userSerial)
+            val child = dao.getByKey(folderId, appItem.packageName, appItem.className, appItem.userSerial, appItem.instance)
                 ?: return@tx PlaceResult.Placed
             if (onHome(child)) {
                 dao.deleteById(child.id)
@@ -554,7 +594,7 @@ class HomeLayoutRepository @Inject constructor(
      *  is already gone. */
     suspend fun removeChild(appItem: AppItem, folderId: Long) {
         tx {
-            val child = dao.getByKey(folderId, appItem.packageName, appItem.className, appItem.userSerial)
+            val child = dao.getByKey(folderId, appItem.packageName, appItem.className, appItem.userSerial, appItem.instance)
                 ?: return@tx
             dao.deleteById(child.id)
             reindexFolder(folderId)
@@ -573,7 +613,7 @@ class HomeLayoutRepository @Inject constructor(
         tx {
             if (dao.getById(folderId)?.isFolder != true) return@tx
             for (app in apps) {
-                joinFolder(folderId, dao.getByKey(HOME, app.packageName, app.className, app.userSerial), app)
+                joinFolder(folderId, dao.getByKey(HOME, app.packageName, app.className, app.userSerial, app.instance), app)
             }
         }
     }
@@ -641,7 +681,7 @@ class HomeLayoutRepository @Inject constructor(
 
     /** Drops [app]'s own dock row (a folder's child is not touched) and closes the gap. */
     suspend fun removeFromDock(app: AppItem) = tx {
-        dao.deleteByKey(DOCK, app.packageName, app.className, app.userSerial)
+        dao.deleteByKey(DOCK, app.packageName, app.className, app.userSerial, app.instance)
         renumberDock()
     }
 
@@ -697,7 +737,7 @@ class HomeLayoutRepository @Inject constructor(
     ): PlaceResult = tx {
         val result = placeAt(app, page, cellX, cellY, columns, rows, folderName)
         if (result == PlaceResult.Placed) {
-            dao.deleteByKey(DOCK, app.packageName, app.className, app.userSerial)
+            dao.deleteByKey(DOCK, app.packageName, app.className, app.userSerial, app.instance)
             renumberDock()
         }
         result
@@ -706,7 +746,7 @@ class HomeLayoutRepository @Inject constructor(
     /** A home icon dropped between dock tiles at [index] (see [addToDockAt]): its home row becomes
      *  the dock row, or just goes when the app is already in the dock. */
     suspend fun moveHomeAppToDock(app: AppItem, index: Int, shownKeys: Set<String>? = null) = tx {
-        val home = dao.getByKey(HOME, app.packageName, app.className, app.userSerial)
+        val home = dao.getByKey(HOME, app.packageName, app.className, app.userSerial, app.instance)
         val existing = dockRow(app)
         val row = when {
             existing != null -> { home?.let { dao.deleteById(it.id) }; existing }
@@ -722,7 +762,7 @@ class HomeLayoutRepository @Inject constructor(
      *  the folder is re-indexed and dissolves when one app is left. */
     suspend fun moveChildToDock(app: AppItem, folderId: Long, index: Int? = null, shownKeys: Set<String>? = null) =
         tx {
-            val child = dao.getByKey(folderId, app.packageName, app.className, app.userSerial)
+            val child = dao.getByKey(folderId, app.packageName, app.className, app.userSerial, app.instance)
                 ?: return@tx
             val existing = dockRow(app)
             val row = if (existing != null) {
@@ -751,9 +791,9 @@ class HomeLayoutRepository @Inject constructor(
         tx {
             // The same app (from the drawer, its home copy, or the dock row itself) never folds with
             // itself: that made a folder of two rows of one app, shown as a folder of one.
-            if (dropped.key == target.key) return@tx -1L
+            if (dropped.slotKey == target.slotKey) return@tx -1L
             val targetRow = dockRow(target) ?: return@tx -1L
-            val droppedRow = fromContainer?.let { dao.getByKey(it, dropped.packageName, dropped.className, dropped.userSerial) }
+            val droppedRow = fromContainer?.let { dao.getByKey(it, dropped.packageName, dropped.className, dropped.userSerial, dropped.instance) }
             if (droppedRow?.id == targetRow.id) return@tx -1L
             val folderId = foldApps(targetRow, droppedRow, dropped, name)
             repairSourceFolder(fromContainer)
@@ -766,7 +806,7 @@ class HomeLayoutRepository @Inject constructor(
     suspend fun addToDockFolder(app: AppItem, folderId: Long, fromContainer: Long?) = tx {
         if (fromContainer == folderId) return@tx
         if (dao.getById(folderId)?.isFolder != true) return@tx
-        val row = fromContainer?.let { dao.getByKey(it, app.packageName, app.className, app.userSerial) }
+        val row = fromContainer?.let { dao.getByKey(it, app.packageName, app.className, app.userSerial, app.instance) }
         joinFolder(folderId, row, app)
         repairSourceFolder(fromContainer)
         renumberDock()
@@ -800,7 +840,7 @@ class HomeLayoutRepository @Inject constructor(
         }
 
     private suspend fun dockRow(app: AppItem): HomeItemEntity? =
-        dao.getByKey(DOCK, app.packageName, app.className, app.userSerial)
+        dao.getByKey(DOCK, app.packageName, app.className, app.userSerial, app.instance)
 
     /** After a child left [container] for the dock: a folder re-indexes and may dissolve. */
     private suspend fun repairSourceFolder(container: Long?) {
@@ -869,7 +909,7 @@ class HomeLayoutRepository @Inject constructor(
 
     /** True if [row] is an app that already has its own row directly in [container] (home or dock). */
     private suspend fun hasOwnRow(container: Long, row: HomeItemEntity): Boolean =
-        row.isApp && dao.getByKey(container, row.packageName, row.className, row.userSerial) != null
+        row.isApp && dao.getByKey(container, row.packageName, row.className, row.userSerial, row.instance) != null
 
     /**
      * Moves [source] to a target cell in the [HOME] container, swapping with the cell's occupant if
@@ -903,6 +943,7 @@ class HomeLayoutRepository @Inject constructor(
             packageName = app.packageName,
             className = app.className,
             userSerial = app.userSerial,
+            instance = app.instance,
             page = page,
             cellX = cellX,
             cellY = cellY,

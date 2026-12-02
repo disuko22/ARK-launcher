@@ -13,10 +13,11 @@ import org.arkikeskus.launcher.data.profile.FirstHomeProfile
 // v8: app labels — the app_labels table (AppLabelEntity), the labels of the last scan per locale.
 // v9: home profiles — added homeProfileId (every earlier row is in profile 1), index now
 //     (homeProfileId, containerId, page, cellX, cellY).
+// v10: the same app more than once on the home screen — added instance (0 = the app itself, 1+ = copies).
 // Schema is now EXPORTED to core/data/schemas (room.schemaLocation KSP arg), so each future version
 // bump ships a real Migration instead of wiping the layout. DataModule only allows destructive
 // fallback FROM the pre-v5 dev versions (1–4, which never had migrations); v5 onward is preserved.
-@Database(entities = [HomeItemEntity::class, AppLabelEntity::class], version = 9, exportSchema = true)
+@Database(entities = [HomeItemEntity::class, AppLabelEntity::class], version = 10, exportSchema = true)
 abstract class LauncherDatabase : RoomDatabase() {
     /** The table itself, every statement naming its home profile. The layout's code uses [homeItemDao]. */
     abstract fun homeItemRoomDao(): HomeItemRoomDao

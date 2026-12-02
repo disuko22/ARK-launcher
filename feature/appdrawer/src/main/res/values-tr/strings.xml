@@ -4,6 +4,7 @@
     <string name="add_to_dock">Dock\'a ekle</string>
     <string name="remove_from_dock">Dock\'tan kaldır</string>
     <string name="add_to_home">Ana ekrana ekle</string>
+    <string name="add_copy_to_home">Ana ekrana bir kopya daha ekle</string>
     <string name="remove_from_home">Ana ekrandan kaldır</string>
     <string name="app_info">Uygulama bilgileri</string>
     <string name="hide_app">Uygulamayı gizle</string>

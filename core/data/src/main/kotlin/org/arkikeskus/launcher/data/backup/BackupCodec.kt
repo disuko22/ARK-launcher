@@ -39,7 +39,8 @@ object BackupCodec {
                     .put("spanX", it.spanX)
                     .put("spanY", it.spanY)
                     .put("widgetProvider", it.widgetProvider ?: JSONObject.NULL)
-                    .put("builtinType", it.builtinType ?: JSONObject.NULL),
+                    .put("builtinType", it.builtinType ?: JSONObject.NULL)
+                    .put("instance", it.instance),
             )
         }
 
@@ -92,6 +93,7 @@ object BackupCodec {
                     spanY = o.optInt("spanY", 1),
                     widgetProvider = o.optStringOrNull("widgetProvider"),
                     builtinType = o.optStringOrNull("builtinType"),
+                    instance = o.optInt("instance", 0),
                 ),
             )
         }

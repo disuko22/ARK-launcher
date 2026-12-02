@@ -225,7 +225,7 @@ fun Dock(
                                 // By the app's key, not the row id this composition saw: a restored backup
                                 // keeps the apps under new row ids while the slot's detector lives on.
                                 else -> {
-                                    val rowId = current.firstOrNull { it is DockApp && it.app.key == app.key }?.rowId ?: entry.rowId
+                                    val rowId = current.firstOrNull { it is DockApp && it.app.slotKey == app.slotKey }?.rowId ?: entry.rowId
                                     reorderedDock(current, rowId, dragOffsetX, rowWidthPx)?.let(onReorder)
                                 }
                             }

@@ -50,8 +50,8 @@ class ProfileHomeItemDao(
 
     override suspend fun getById(id: Long) = rows.getById(resolvedProfile(), id)
 
-    override suspend fun getByKey(containerId: Long, pkg: String, cls: String, user: Long) =
-        rows.getByKey(resolvedProfile(), containerId, pkg, cls, user)
+    override suspend fun getByKey(containerId: Long, pkg: String, cls: String, user: Long, instance: Int) =
+        rows.getByKey(resolvedProfile(), containerId, pkg, cls, user, instance)
 
     override suspend fun getAt(containerId: Long, page: Int, cellX: Int, cellY: Int) =
         rows.getAt(resolvedProfile(), containerId, page, cellX, cellY)
@@ -60,13 +60,13 @@ class ProfileHomeItemDao(
 
     override suspend fun deleteById(id: Long) = rows.deleteById(resolvedProfile(), id)
 
-    override suspend fun deleteByKey(containerId: Long, pkg: String, cls: String, user: Long) =
-        rows.deleteByKey(resolvedProfile(), containerId, pkg, cls, user)
+    override suspend fun deleteByKey(containerId: Long, pkg: String, cls: String, user: Long, instance: Int) =
+        rows.deleteByKey(resolvedProfile(), containerId, pkg, cls, user, instance)
 
     override suspend fun clear() = rows.clear(resolvedProfile())
 
-    override suspend fun count(containerId: Long, pkg: String, cls: String, user: Long) =
-        rows.count(resolvedProfile(), containerId, pkg, cls, user)
+    override suspend fun count(containerId: Long, pkg: String, cls: String, user: Long, instance: Int) =
+        rows.count(resolvedProfile(), containerId, pkg, cls, user, instance)
 
     override suspend fun childCount(containerId: Long) = rows.childCount(resolvedProfile(), containerId)
 

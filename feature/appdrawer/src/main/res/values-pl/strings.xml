@@ -4,6 +4,7 @@
     <string name="add_to_dock">Dodaj do Docka</string>
     <string name="remove_from_dock">Usuń z Docka</string>
     <string name="add_to_home">Dodaj do ekranu głównego</string>
+    <string name="add_copy_to_home">Dodaj kolejną kopię do ekranu głównego</string>
     <string name="remove_from_home">Usuń z ekranu głównego</string>
     <string name="app_info">Informacje o aplikacji</string>
     <string name="hide_app">Ukryj aplikację</string>

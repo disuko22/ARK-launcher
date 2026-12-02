@@ -474,6 +474,14 @@ fun AppDrawerScreen(
                 ) {
                     if (inHome) viewModel.removeFromHome(app, menuProfile) else viewModel.addToHome(app, menuProfile)
                 },
+                // An app that already has an icon on home can get another one (a copy of it).
+                if (inHome && !uiState.desktopLocked) {
+                    PopupAction(stringResource(R.string.add_copy_to_home), LauncherIcons.Add) {
+                        viewModel.addCopyToHome(app, menuProfile)
+                    }
+                } else {
+                    null
+                },
                 // Offer "Remove from dock" for a member, "Add to dock" only when a visible slot is
                 // free; a full dock hides the add action instead of appearing to do nothing.
                 if (inDock) {

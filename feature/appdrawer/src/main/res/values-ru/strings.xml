@@ -4,6 +4,7 @@
     <string name="add_to_dock">Добавить на док-панель</string>
     <string name="remove_from_dock">Убрать с док-панели</string>
     <string name="add_to_home">Добавить на главный экран</string>
+    <string name="add_copy_to_home">Добавить ещё одну копию на главный экран</string>
     <string name="remove_from_home">Убрать с главного экрана</string>
     <string name="app_info">О приложении</string>
     <string name="hide_app">Скрыть приложение</string>

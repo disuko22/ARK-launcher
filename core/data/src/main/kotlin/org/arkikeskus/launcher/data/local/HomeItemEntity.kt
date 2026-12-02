@@ -49,9 +49,14 @@ data class HomeItemEntity(
     /** The home profile this row belongs to (`HomeProfile.id`); every row of before profiles is in the
      *  first. The profile-scoped [HomeItemDao] stamps it on insert, whatever the row says. */
     @ColumnInfo(defaultValue = "1") val homeProfileId: Long = 1,
+    /** Which copy of the app this row is (0 = the app itself, 1+ = extra icons of the same app). */
+    @ColumnInfo(defaultValue = "0") val instance: Int = 0,
 ) {
     /** Matches AppItem.key so app entities can be resolved against the live app list. */
     val key: String get() = "$packageName/$className/$userSerial"
+
+    /** Matches AppItem.slotKey: [key] for the app itself, [key] + "#n" for its n-th copy. */
+    val slotKey: String get() = if (instance == 0) key else "$key#$instance"
 
     val isFolder: Boolean get() = folderName != null
 

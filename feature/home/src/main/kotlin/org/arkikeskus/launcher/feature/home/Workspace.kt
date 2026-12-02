@@ -358,14 +358,14 @@ internal fun Workspace(
         if (optimistic.isNotEmpty()) {
             // Released once the app shows at its target, or once it has left home altogether.
             optimistic = optimistic.filterNot { (key, pos) ->
-                placedApps.none { it.app.key == key } || placedApps.any {
-                    it.app.key == key && it.page == pos.first &&
+                placedApps.none { it.app.slotKey == key } || placedApps.any {
+                    it.app.slotKey == key && it.page == pos.first &&
                         it.cellX == pos.second && it.cellY == pos.third
                 }
             }
         }
         if (removedKeys.isNotEmpty()) {
-            removedKeys = removedKeys.filterTo(mutableSetOf()) { rk -> placedApps.any { it.app.key == rk } }
+            removedKeys = removedKeys.filterTo(mutableSetOf()) { rk -> placedApps.any { it.app.slotKey == rk } }
         }
     }
     // A hide whose write failed (a folder that couldn't be created, a dock that filled up meanwhile)
@@ -378,9 +378,9 @@ internal fun Workspace(
     }
     val effectiveApps = remember(placedApps, optimistic, removedKeys) {
         placedApps
-            .filterNot { it.app.key in removedKeys }
+            .filterNot { it.app.slotKey in removedKeys }
             .map { p ->
-                optimistic[p.app.key]?.let { (pg, x, y) -> p.copy(page = pg, cellX = x, cellY = y) } ?: p
+                optimistic[p.app.slotKey]?.let { (pg, x, y) -> p.copy(page = pg, cellX = x, cellY = y) } ?: p
             }
     }
     // Clear the local optimistic override once the DB flow reports the entry (folder or shortcut) at
@@ -1221,7 +1221,7 @@ internal fun Workspace(
                                     // moving — the floating copy is drawn on top. While only lifted
                                     // (menu showing) it stays visible.
                                     .graphicsLayer {
-                                        alpha = if (dragging?.app?.key == placed.app.key &&
+                                        alpha = if (dragging?.app?.slotKey == placed.app.slotKey &&
                                             dragController.moving
                                         ) 0f else 1f
                                     }
@@ -1234,7 +1234,7 @@ internal fun Workspace(
                                     }
                                     .appLaunchTouch(placed.app, launchOrigin)
                                     .pointerInput(
-                                        placed.app.key, placed.page, placed.cellX, placed.cellY,
+                                        placed.app.slotKey, placed.page, placed.cellX, placed.cellY,
                                         cellW, cellH, columns, rows, pageLocked, isTailCopy,
                                     ) {
                                         awaitEachGesture {
@@ -1339,7 +1339,7 @@ internal fun Workspace(
                                                     when {
                                                         // Dropped on the top "remove" zone → take it off home.
                                                         dragController.isOverRemove(rootPos) -> {
-                                                            removedKeys = removedKeys + d.app.key
+                                                            removedKeys = removedKeys + d.app.slotKey
                                                             onRemoveFromHome(d.app)
                                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         }
@@ -1349,7 +1349,7 @@ internal fun Workspace(
                                                         dragController.isOverDock(rootPos) -> {
                                                             if (dragController.dockAccepts(rootPos)) {
                                                                 // Hide from home until the flow drops it.
-                                                                removedKeys = removedKeys + d.app.key
+                                                                removedKeys = removedKeys + d.app.slotKey
                                                                 onDropOnDock(d.app, dragController.dockTargetAt(rootPos))
                                                                 haptics.performHapticFeedback(
                                                                     HapticFeedbackType.LongPress,
@@ -1368,28 +1368,28 @@ internal fun Workspace(
                                                             val targetPage = pagerState.targetPage
                                                             val occupant = latestEntries.firstOrNull {
                                                                 it.page == targetPage && it.cellX == tx && it.cellY == ty &&
-                                                                    !(it is PlacedApp && it.app.key == d.app.key)
+                                                                    !(it is PlacedApp && it.app.slotKey == d.app.slotKey)
                                                             }
                                                             when (occupant) {
                                                                 // Drop on another app → create a folder.
                                                                 is PlacedApp -> {
-                                                                    removedKeys = removedKeys + d.app.key
+                                                                    removedKeys = removedKeys + d.app.slotKey
                                                                     onCreateFolder(occupant.app, d.app)
                                                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                 }
                                                                 // Drop on a folder → add the app to it.
                                                                 is PlacedFolder -> {
-                                                                    removedKeys = removedKeys + d.app.key
+                                                                    removedKeys = removedKeys + d.app.slotKey
                                                                     onAddToFolder(d.app, occupant.id)
                                                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                 }
                                                                 // Free cell → move (optimistic; roll back if rejected).
                                                                 else -> {
-                                                                    optimistic = optimistic + (d.app.key to Triple(targetPage, tx, ty))
+                                                                    optimistic = optimistic + (d.app.slotKey to Triple(targetPage, tx, ty))
                                                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                     scope.launch {
                                                                         if (!onMove(d.app, targetPage, tx, ty)) {
-                                                                            optimistic = optimistic - d.app.key
+                                                                            optimistic = optimistic - d.app.slotKey
                                                                         }
                                                                     }
                                                                 }
@@ -2295,7 +2295,7 @@ private val HomeEntry.rowIdOrNull: Long?
 
 /** A stable composition key per home item. Apps have no row id here; their app key is unique on home. */
 private fun homeEntryKey(entry: HomeEntry): String = when (entry) {
-    is PlacedApp -> "app:${entry.app.key}"
+    is PlacedApp -> "app:${entry.app.slotKey}"
     is PlacedFolder -> "folder:${entry.id}"
     is PlacedShortcut -> "shortcut:${entry.rowId}"
     is PlacedWidget -> "widget:${entry.rowId}"

@@ -87,6 +87,14 @@ internal val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+/** v10: an app can have several icons on the home screen; each row says which copy it is (0 = the app
+ *  itself, so every earlier row stays as it was). Same statement Room generates for the column. */
+internal val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE home_items ADD COLUMN instance INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 /** Marks the settings file itself. Only the view over it ([ProfiledPreferences]) and the home profile list
  *  take it: every other reader and writer gets the view, as plain `DataStore<Preferences>`. */
 @Qualifier
@@ -178,7 +186,7 @@ object DataModule {
             // pre-v5 dev versions (1–4, which never shipped a migration) so an old test install resets
             // instead of crashing; v5 onward is migrated, so the user's home layout survives upgrades.
             .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4)
-            .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .build()
 
     /** The layout rows of the home profile that is on. */

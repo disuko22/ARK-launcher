@@ -445,7 +445,7 @@ internal fun FolderCard(
                                 // are in these coordinates.
                                 val hit = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.bounds.contains(down.position.round()) }
                                     ?: return@awaitEachGesture
-                                val app = currentShownBase.firstOrNull { it.key == hit.key } ?: return@awaitEachGesture
+                                val app = currentShownBase.firstOrNull { it.slotKey == hit.key } ?: return@awaitEachGesture
                                 val itemRect = hit.rootBounds(coords)
                                 val outcome = awaitFolderPress(down, itemRect) { coords.localToRoot(it) }
                                 val holdPos = when (outcome) {
@@ -576,7 +576,7 @@ internal fun FolderCard(
                             // Whole rows give no sign of the rows under them: the thumb does.
                             .scrollThumb(gridState, columns, cardColors.content.copy(alpha = 0.35f)),
                     ) {
-                        items(items = shown, key = { it.key }) { app ->
+                        items(items = shown, key = { it.slotKey }) { app ->
                             AppIcon(
                                 appItem = app,
                                 labelColor = cardColors.content,
@@ -595,14 +595,14 @@ internal fun FolderCard(
                                     // accessibility actions a clickable icon would have had.
                                     .semantics(mergeDescendants = true) {
                                         onClick { currentOnAppClick(app); currentOnDismiss(); true }
-                                        onLongClick { menu = app to (itemRootBounds(app.key) ?: Rect.Zero); true }
+                                        onLongClick { menu = app to (itemRootBounds(app.slotKey) ?: Rect.Zero); true }
                                     }
                                     .animateItem()
                                     // The moving icon's slot stays reserved and shows a faint copy —
                                     // the hole the others slide around; the shell draws the real one.
                                     .graphicsLayer {
                                         alpha = if (dragController.moving && dragController.source == DragSource.Folder &&
-                                            dragController.draggedApp?.key == app.key
+                                            dragController.draggedApp?.slotKey == app.slotKey
                                         ) 0.3f else 1f
                                     }
                                     .padding(vertical = 10.dp * style.spacing, horizontal = 4.dp),
@@ -777,7 +777,7 @@ private class FolderCardColumnPolicy(private val minGridPx: Int) : MeasurePolicy
 
 /** [apps] with [moving] taken out and put back at [toIndex] (clamped to the list). */
 internal fun reorderedFolderApps(apps: List<AppItem>, moving: AppItem, toIndex: Int): List<AppItem> {
-    val rest = apps.filter { it.key != moving.key }
+    val rest = apps.filter { it.slotKey != moving.slotKey }
     if (rest.size == apps.size) return apps
     return rest.toMutableList().apply { add(toIndex.coerceIn(0, rest.size), moving) }
 }

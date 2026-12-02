@@ -236,6 +236,11 @@ internal fun folderCandidates(apps: List<AppItem>, folder: PlacedFolder): List<A
     return apps.filter { it.key !in held }.sortedBy { it.label.lowercase() }
 }
 
+/** The app a layout row stands for, taken from the live app list [byKey] (keyed by [AppItem.key]): the app
+ *  itself, or — for a row that is a copy of it — the app marked as that copy ([AppItem.instance]). */
+internal fun HomeItemEntity.resolveIn(byKey: Map<String, AppItem>): AppItem? =
+    byKey[key]?.let { if (instance == 0) it else it.copy(instance = instance) }
+
 /** The "Swipe up opens" choices that still resolve: the icon's key to the installed app it opens. */
 internal fun resolveSwipeUpTargets(choices: Map<String, String>, byKey: Map<String, AppItem>): Map<String, AppItem> =
     choices.mapNotNull { (icon, opens) -> byKey[opens]?.let { icon to it } }.toMap()
@@ -515,7 +520,7 @@ class HomeViewModel @Inject constructor(
             .groupBy { it.containerId }
         // distinctBy: a duplicate child row (old data from before the merge fix, or an edited
         // backup) must never reach the folder grid's app-key lazy keys.
-        fun folderApps(folderId: Long) = childrenByFolder[folderId].orEmpty().mapNotNull { byKey[it.key] }.distinctBy { it.key }
+        fun folderApps(folderId: Long) = childrenByFolder[folderId].orEmpty().mapNotNull { it.resolveIn(byKey) }.distinctBy { it.slotKey }
         // The dock: its rows in slot order, an app that no longer resolves skipped, cut to the columns.
         val dockEntries = homeItems
             .filter { it.containerId == HomeItemEntity.DOCK }
@@ -528,7 +533,7 @@ class HomeViewModel @Inject constructor(
                             icon = folderIcons[FolderIconKey.home(row.id)],
                         ),
                     )
-                    row.isApp -> byKey[row.key]?.let { DockApp(row.id, it) }
+                    row.isApp -> row.resolveIn(byKey)?.let { DockApp(row.id, it) }
                     else -> null
                 }
             }
@@ -608,7 +613,7 @@ class HomeViewModel @Inject constructor(
                                 )
                             }
                         } else {
-                            byKey[row.key]?.let { PlacedApp(it, row.page, row.cellX, row.cellY) }
+                            row.resolveIn(byKey)?.let { PlacedApp(it, row.page, row.cellX, row.cellY) }
                         }
                     }
                 }

@@ -572,6 +572,13 @@ class AppDrawerViewModel @Inject constructor(
         if (added == false) notify(HomeNotice.HomeFull)
     }
 
+    /** "Add another copy to home" of the app's menu: one more icon of an app that is already on home, at the
+     *  first free cell of the home profile [profile] ([onHomeOf]). */
+    fun addCopyToHome(appItem: AppItem, profile: Long) = viewModelScope.launch {
+        val added = onHomeOf(profile) { s -> homeLayoutRepository.addCopyToHome(appItem, s.homeColumns, s.homeRows) }
+        if (added == null && homeLayoutRepository.isProfileOn(profile)) notify(HomeNotice.HomeFull)
+    }
+
     /** Drag-and-drop from the drawer onto a specific home cell: a free cell takes the icon, an app
      *  there makes a folder (named [folderName]) of the two, a folder there takes it in, anything
      *  else sends it to the first free cell. For the home profile [profile], the one the drawer showed when
@@ -580,7 +587,7 @@ class AppDrawerViewModel @Inject constructor(
      *  icon in another profile, at a cell counted for the first one's grid. */
     fun addToHomeAt(appItem: AppItem, page: Int, cellX: Int, cellY: Int, folderName: String, profile: Long) = viewModelScope.launch {
         val result = onHomeOf(profile) { s ->
-            homeLayoutRepository.placeAt(appItem, page, cellX, cellY, s.homeColumns, s.homeRows, folderName)
+            homeLayoutRepository.placeAt(appItem, page, cellX, cellY, s.homeColumns, s.homeRows, folderName, copyIfPlaced = true)
         }
         if (result == PlaceResult.HomeFull) {
             notify(HomeNotice.HomeFull)
@@ -603,7 +610,7 @@ class AppDrawerViewModel @Inject constructor(
         if (apps.isEmpty()) return@launch
         onHomeOf(profile) { s ->
             if (apps.size == 1) {
-                val result = homeLayoutRepository.placeAt(apps.single(), page, cellX, cellY, s.homeColumns, s.homeRows, folder.name)
+                val result = homeLayoutRepository.placeAt(apps.single(), page, cellX, cellY, s.homeColumns, s.homeRows, folder.name, copyIfPlaced = true)
                 if (result == PlaceResult.HomeFull) notify(HomeNotice.HomeFull)
                 return@onHomeOf
             }

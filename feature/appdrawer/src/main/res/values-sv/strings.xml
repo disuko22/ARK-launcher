@@ -4,6 +4,7 @@
     <string name="add_to_dock">Lägg till i Dock</string>
     <string name="remove_from_dock">Ta bort från Dock</string>
     <string name="add_to_home">Lägg till på startskärmen</string>
+    <string name="add_copy_to_home">Lägg till en kopia till på startskärmen</string>
     <string name="remove_from_home">Ta bort från startskärmen</string>
     <string name="app_info">Appinformation</string>
     <string name="hide_app">Dölj app</string>

@@ -4,6 +4,7 @@
     <string name="add_to_dock">Lisää dockkiin</string>
     <string name="remove_from_dock">Poista dockista</string>
     <string name="add_to_home">Lisää kotinäytölle</string>
+    <string name="add_copy_to_home">Lisää kopio kotinäytölle</string>
     <string name="remove_from_home">Poista kotinäytöltä</string>
     <string name="app_info">Sovelluksen tiedot</string>
     <string name="hide_app">Piilota sovellus</string>

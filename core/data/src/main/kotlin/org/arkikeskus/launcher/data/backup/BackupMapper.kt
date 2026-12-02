@@ -32,6 +32,7 @@ object BackupMapper {
                 spanY = e.spanY,
                 widgetProvider = e.widgetProvider,
                 builtinType = e.builtinType,
+                instance = e.instance,
             )
         }
 
@@ -88,7 +89,7 @@ object BackupMapper {
             if (it.id in seenIds) { skipped++; continue }
             val plainApp = it.builtinType == null && it.widgetProvider == null &&
                 it.folderName == null && it.shortcutId == null
-            val appKey = "${it.containerId}/${it.packageName}/${it.className}"
+            val appKey = "${it.containerId}/${it.packageName}/${it.className}/${it.instance.coerceAtLeast(0)}"
             if (plainApp && appKey in seenAppKeys) { skipped++; continue }
             if (inDock) {
                 if (it.cellX < 0) { skipped++; continue }
@@ -135,7 +136,7 @@ object BackupMapper {
             }
             if (!keep) { skipped++; continue }
             if (it.id in seenIds) { skipped++; continue }
-            val appKey = "${it.containerId}/${it.packageName}/${it.className}"
+            val appKey = "${it.containerId}/${it.packageName}/${it.className}/${it.instance.coerceAtLeast(0)}"
             if (appKey in seenAppKeys) { skipped++; continue }
             val sane = it.page in 0..HomeLayoutRepository.MAX_PAGES &&
                 it.cellX in 0..MAX_CHILD_INDEX && it.cellY in 0..MAX_CHILD_INDEX
@@ -291,6 +292,7 @@ object BackupMapper {
         appWidgetId = null,
         widgetProvider = it.widgetProvider,
         builtinType = it.builtinType,
+        instance = it.instance.coerceAtLeast(0),
     )
 
     /** The builtin types this version can render — anything else in a file must not restore. */

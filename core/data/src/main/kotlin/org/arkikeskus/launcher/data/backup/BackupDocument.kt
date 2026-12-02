@@ -22,6 +22,8 @@ data class BackupItem(
     val widgetProvider: String? = null,
     /** Non-null → a built-in launcher widget (e.g. "smartspace") occupying spanX×spanY (format 3+). */
     val builtinType: String? = null,
+    /** Which copy of the app this icon is (0 = the app itself); absent in older files → 0. */
+    val instance: Int = 0,
 )
 
 /** The full backup payload — identical for file export and Drive. */

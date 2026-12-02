@@ -31,7 +31,7 @@ interface HomeItemDao {
 
     suspend fun getById(id: Long): HomeItemEntity?
 
-    suspend fun getByKey(containerId: Long, pkg: String, cls: String, user: Long): HomeItemEntity?
+    suspend fun getByKey(containerId: Long, pkg: String, cls: String, user: Long, instance: Int = 0): HomeItemEntity?
 
     suspend fun getAt(containerId: Long, page: Int, cellX: Int, cellY: Int): HomeItemEntity?
 
@@ -40,11 +40,11 @@ interface HomeItemDao {
 
     suspend fun deleteById(id: Long)
 
-    suspend fun deleteByKey(containerId: Long, pkg: String, cls: String, user: Long)
+    suspend fun deleteByKey(containerId: Long, pkg: String, cls: String, user: Long, instance: Int = 0)
 
     suspend fun clear()
 
-    suspend fun count(containerId: Long, pkg: String, cls: String, user: Long): Int
+    suspend fun count(containerId: Long, pkg: String, cls: String, user: Long, instance: Int = 0): Int
 
     suspend fun childCount(containerId: Long): Int
 
